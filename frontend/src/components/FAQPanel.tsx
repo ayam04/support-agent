@@ -55,7 +55,7 @@ const FAQ_SECTIONS = [
 
 export default function FAQPanel() {
     return (
-        <div className="faq-panel">
+        <>
             <div className="faq-header">
                 <div className="faq-logo">G</div>
                 <div className="faq-header-text">
@@ -80,6 +80,6 @@ export default function FAQPanel() {
                     </div>
                 ))}
             </div>
-        </div>
+        </>
     );
 }

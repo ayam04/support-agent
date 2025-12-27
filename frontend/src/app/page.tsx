@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import ChatWidget from '@/components/ChatWidget';
 import FAQPanel from '@/components/FAQPanel';
 
@@ -12,12 +12,20 @@ import {
   type Message
 } from '@/lib/api';
 
+const MIN_PANEL_WIDTH = 250;
+const MAX_PANEL_WIDTH = 600;
+const DEFAULT_PANEL_WIDTH = 320;
+
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [panelWidth, setPanelWidth] = useState(DEFAULT_PANEL_WIDTH);
+  const [isResizing, setIsResizing] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const initSession = async () => {
@@ -45,6 +53,39 @@ export default function Home() {
       return () => clearTimeout(timer);
     }
   }, [error]);
+
+  const handleMouseDown = useCallback(() => {
+    setIsResizing(true);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  }, []);
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    if (!isResizing || !containerRef.current) return;
+
+    const containerRect = containerRef.current.getBoundingClientRect();
+    const newWidth = e.clientX - containerRect.left;
+
+    setPanelWidth(Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, newWidth)));
+  }, [isResizing]);
+
+  const handleMouseUp = useCallback(() => {
+    setIsResizing(false);
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  }, []);
+
+  useEffect(() => {
+    if (isResizing) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    }
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing, handleMouseMove, handleMouseUp]);
 
   const handleSendMessage = useCallback(async (text: string) => {
     if (!sessionId) return;
@@ -102,8 +143,16 @@ export default function Home() {
   }
 
   return (
-    <main className="app-container-split">
-      <FAQPanel />
+    <main className="app-container-split" ref={containerRef}>
+      <div className="faq-panel" style={{ width: panelWidth }}>
+        <FAQPanel />
+      </div>
+      <div
+        className={`resize-handle ${isResizing ? 'active' : ''}`}
+        onMouseDown={handleMouseDown}
+      >
+        <div className="resize-handle-line" />
+      </div>
       <div className="chat-panel">
         <ChatWidget
           messages={messages}
